@@ -1,0 +1,36 @@
+{
+  "id": "meas-1795604050295",
+  "status": "success",
+  "message": "Measurements calculated successfully",
+  "lines": [
+    {
+      "id": "line-1",
+      "pixelLength": 150,
+      "actualLength": 60,
+      "unit": "feet",
+      "confidence": 0.98
+    },
+    {
+      "id": "line-2",
+      "pixelLength": 200,
+      "actualLength": 80,
+      "unit": "feet",
+      "confidence": 0.96
+    },
+    {
+      "id": "line-3",
+      "pixelLength": 175,
+      "actualLength": 70,
+      "unit": "feet",
+      "confidence": 0.97
+    }
+  ],
+  "totalArea": 2400,
+  "areaUnit": "square feet",
+  "timestamp": 1795604050295,
+  "metadata": {
+    "processedAt": "2024-11-25T16:10:05Z",
+    "version": "1.0",
+    "algorithm": "polygon-area-calculation"
+  }
+}

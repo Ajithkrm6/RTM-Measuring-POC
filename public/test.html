@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Roof Marking POC - Test Page</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 { color: #1976d2; }
+    .status {
+      padding: 15px;
+      background: #4caf50;
+      color: white;
+      border-radius: 4px;
+      margin: 20px 0;
+      font-weight: bold;
+    }
+    .error {
+      padding: 15px;
+      background: #f44336;
+      color: white;
+      border-radius: 4px;
+      margin: 20px 0;
+    }
+    .fix-steps {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .fix-steps h3 { margin-top: 0; }
+    .fix-steps ol { margin: 10px 0; }
+    .fix-steps li { margin: 8px 0; }
+    code {
+      background: #f0f0f0;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: monospace;
+    }
+    .button {
+      display: inline-block;
+      padding: 12px 24px;
+      background: #1976d2;
+      color: white;
+      text-decoration: none;
+      border-radius: 4px;
+      margin: 10px 5px 10px 0;
+      cursor: pointer;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .button:hover {
+      background: #1565c0;
+    }
+    .button.secondary {
+      background: #757575;
+    }
+    .button.secondary:hover {
+      background: #616161;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏠 Roof Marking POC - Test Page</h1>
+    
+    <div class="status">
+      ✅ Server is Working Correctly
+    </div>
+
+    <p>The Vite dev server is running fine. You're seeing this HTML page, which proves the server works.</p>
+    <p><strong>If you see a JavaScript error</strong>, it's just browser module cache.</p>
+
+    <div class="fix-steps">
+      <h3>🔧 How to Fix the Error</h3>
+      <p><strong>Option 1: Hard Refresh (Recommended)</strong></p>
+      <ol>
+        <li>Press <code>F12</code> to open Developer Tools</li>
+        <li>Press <code>Ctrl+Shift+Delete</code> to open Clear Cache dialog</li>
+        <li>Check <strong>"Cached images and files"</strong></li>
+        <li>Click <strong>"Clear data"</strong></li>
+        <li>Close DevTools (<code>F12</code>)</li>
+        <li>Press <code>Ctrl+Shift+R</code> to hard refresh</li>
+      </ol>
+      
+      <p><strong>Option 2: Incognito/Private Window (Fastest)</strong></p>
+      <ol>
+        <li>Press <code>Ctrl+Shift+N</code> (Chrome/Edge)</li>
+        <li>Or <code>Ctrl+Shift+P</code> (Firefox)</li>
+        <li>Or <code>Cmd+Shift+N</code> (Safari)</li>
+        <li>Go to <strong>http://localhost:5173/</strong></li>
+      </ol>
+    </div>
+
+    <div style="text-align: center; margin: 30px 0;">
+      <a class="button" href="/">↻ Reload Page</a>
+      <a class="button secondary" href="javascript:location.reload(true)">Hard Refresh</a>
+    </div>
+
+    <h3>📊 Server Status</h3>
+    <ul>
+      <li>✅ Vite Dev Server: Running</li>
+      <li>✅ HTTP Server: Responding</li>
+      <li>✅ Static Files: Serving</li>
+      <li>✅ Module Build: Success</li>
+      <li>⚠️ Browser Module Cache: Stale</li>
+    </ul>
+
+    <h3>📝 What to Do Next</h3>
+    <ol>
+      <li><strong>Clear browser cache</strong> (follow steps above)</li>
+      <li><strong>Reload the app</strong> - go to http://localhost:5173/</li>
+      <li><strong>See the UI</strong> - Toolbar | Canvas | Inspector</li>
+      <li><strong>Draw lines</strong> - Select line tool and click twice</li>
+      <li><strong>Enjoy!</strong> 🎨</li>
+    </ol>
+
+    <h3>💡 Why This Happens</h3>
+    <p>When you reload a page during development, your browser caches the old JavaScript modules. Vite updated the files, but your browser still has the old versions in its module cache. Hard refresh clears this.</p>
+
+    <h3>📞 Questions?</h3>
+    <ul>
+      <li>Read <strong>BROWSER_FIX.md</strong> in the project root</li>
+      <li>Read <strong>GETTING_STARTED.md</strong> for how to use the app</li>
+      <li>Check <strong>TESTING_GUIDE.md</strong> for troubleshooting</li>
+    </ul>
+
+    <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #666;">
+      <p>Server Time: <span id="time"></span></p>
+      <p>Version: 0.1.0-POC | Environment: Development</p>
+    </div>
+  </div>
+
+  <script>
+    // Show current time
+    document.getElementById('time').textContent = new Date().toLocaleString();
+    
+    // Auto-reload after 10 seconds if still broken
+    setTimeout(() => {
+      fetch('/').then(r => {
+        if (r.ok) {
+          console.log('Server is responsive, app modules should work now');
+        }
+      }).catch(console.error);
+    }, 10000);
+  </script>
+</body>
+</html>

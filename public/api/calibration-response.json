@@ -1,0 +1,14 @@
+{
+  "id": "cal-1795604050294",
+  "status": "success",
+  "message": "Calibration received successfully",
+  "scaleFactor": 2.5,
+  "unit": "feet",
+  "confidence": 0.95,
+  "timestamp": 1795604050294,
+  "metadata": {
+    "processedAt": "2024-11-25T16:10:00Z",
+    "version": "1.0",
+    "algorithm": "reference-calibration"
+  }
+}
