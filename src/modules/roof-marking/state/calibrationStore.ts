@@ -1,4 +1,26 @@
 import { create } from 'zustand';
+import { useDrawingStore } from './drawingStore';
+
+function applyCalibration(calibration?: CalibrationData) {
+  if (calibration && (!Number.isFinite(calibration.pixelLength) || calibration.pixelLength <= 0
+    || !Number.isFinite(calibration.actualLength) || calibration.actualLength <= 0)) {
+    throw new Error('Calibration requires positive, finite reference and actual lengths.');
+  }
+  useDrawingStore.getState().updateDocument({
+    scale: calibration ? calibration.actualLength / calibration.pixelLength : 1,
+    calibration: calibration ? {
+      referenceDistance: calibration.actualLength,
+      pixelDistance: calibration.pixelLength,
+      actualUnit: calibration.actualUnit,
+    } : undefined,
+  });
+}
+
+function isApplied(calibration: CalibrationData) {
+  const current = useDrawingStore.getState().document.calibration;
+  return current?.referenceDistance === calibration.actualLength && current?.pixelDistance === calibration.pixelLength
+    && current?.actualUnit === calibration.actualUnit;
+}
 
 export interface CalibrationData {
   lineId: string;
@@ -40,57 +62,56 @@ export const useCalibrationStore = create<CalibrationState>((set, get) => ({
   showCalibrationDialog: false,
   selectedLineForCalibration: undefined,
   
-  addCalibration: (calibration) =>
+  addCalibration: (calibration) => {
+    applyCalibration(calibration);
     set((state) => ({
       calibrations: {
         ...state.calibrations,
         [calibration.id]: calibration,
       },
       activeCalibrationId: calibration.id,
-    })),
+    }));
+  },
   
-  updateCalibration: (id, updates) =>
-    set((state) => {
-      const existing = state.calibrations[id];
-      if (!existing) return state;
-      
-      return {
-        calibrations: {
-          ...state.calibrations,
-          [id]: { ...existing, ...updates },
-        },
-      };
-    }),
+  updateCalibration: (id, updates) => {
+    const existing = get().calibrations[id];
+    if (!existing) throw new Error('The selected calibration no longer exists.');
+    const next = { ...existing, ...updates, id };
+    if (!Number.isFinite(next.pixelLength) || next.pixelLength <= 0 || !Number.isFinite(next.actualLength) || next.actualLength <= 0) {
+      throw new Error('Calibration requires positive, finite reference and actual lengths.');
+    }
+    if (isApplied(existing)) applyCalibration(next);
+    set((state) => ({ calibrations: { ...state.calibrations, [id]: next } }));
+  },
   
-  removeCalibration: (id) =>
+  removeCalibration: (id) => {
+    const existing = get().calibrations[id];
+    if (!existing) throw new Error('The selected calibration no longer exists.');
+    if (isApplied(existing)) applyCalibration();
     set((state) => {
       const { [id]: _, ...remaining } = state.calibrations;
       return {
         calibrations: remaining,
         activeCalibrationId: state.activeCalibrationId === id ? undefined : state.activeCalibrationId,
       };
-    }),
+    });
+  },
   
-  setActiveCalibration: (id) => set({ activeCalibrationId: id }),
+  setActiveCalibration: (id) => {
+    const calibration = id ? get().calibrations[id] : undefined;
+    if (id && !calibration) throw new Error('The selected calibration no longer exists.');
+    applyCalibration(calibration);
+    set({ activeCalibrationId: id });
+  },
   
   setShowCalibrationDialog: (show) => set({ showCalibrationDialog: show }),
   
   setSelectedLineForCalibration: (lineId) => set({ selectedLineForCalibration: lineId }),
   
   getScaleFactor: () => {
-    const state = get();
-    const calibrations = Object.values(state.calibrations);
-    
-    if (calibrations.length === 0) return 1; // No calibration, 1 pixel = 1 unit
-    
-    // Use first calibration or active one
-    const calibration = state.activeCalibrationId
-      ? state.calibrations[state.activeCalibrationId]
-      : calibrations[0];
-    
-    if (!calibration || calibration.actualLength === 0) return 1;
-    
-    return calibration.pixelLength / calibration.actualLength; // pixels per unit
+    const calibration = useDrawingStore.getState().document.calibration;
+    if (!calibration) throw new Error('Set a calibration before requesting real-world measurements.');
+    return calibration.pixelDistance / calibration.referenceDistance;
   },
   
   getMeasurements: (lineLengthPixels) => {

@@ -17,6 +17,7 @@
 
 .editor-header h1 {
   margin: 0;
+  color: inherit;
   font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.5px;
@@ -34,16 +35,6 @@
   min-height: 0;
   gap: 0;
   overflow: hidden;
-}
-
-.sidebar-left {
-  display: flex;
-  flex-direction: column;
-  width: 240px;
-  background: white;
-  border-right: 2px solid #e0e0e0;
-  overflow-y: auto;
-  flex-shrink: 0;
 }
 
 .sidebar-right {
@@ -68,10 +59,6 @@
     flex-direction: row;
   }
 
-  .sidebar-left {
-    width: 240px;
-  }
-
   .sidebar-right {
     width: 280px;
   }
@@ -89,10 +76,6 @@
 @media (max-width: 1023px) and (min-width: 768px) {
   .editor-layout {
     flex-direction: row;
-  }
-
-  .sidebar-left {
-    width: 200px;
   }
 
   .sidebar-right {
@@ -118,23 +101,19 @@
     flex-direction: column;
   }
 
-  .sidebar-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 2px solid #e0e0e0;
-    max-height: 250px;
-  }
-
   .sidebar-right {
     width: 100%;
     border-left: none;
     border-top: 2px solid #e0e0e0;
-    max-height: 250px;
+    min-height: 0;
+    max-height: 22dvh;
+    flex-shrink: 1;
   }
 
   .roof-canvas-container {
-    flex: 1;
-    min-height: 300px;
+    flex: 1 1 120px;
+    min-height: 120px;
+    height: auto;
   }
 
   .editor-header {

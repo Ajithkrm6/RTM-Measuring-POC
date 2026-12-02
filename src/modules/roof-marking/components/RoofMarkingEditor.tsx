@@ -2,7 +2,6 @@ import React from 'react';
 import { RoofCanvas } from './RoofCanvas';
 import { Toolbar } from './Toolbar';
 import { Inspector } from './Inspector';
-import { ImageUpload } from './ImageUpload';
 import { ExportPanel } from './ExportPanel';
 import { CalibrationDialog } from './CalibrationDialog';
 import { useCalibrationStore } from '../state/calibrationStore';
@@ -18,10 +17,7 @@ export const RoofMarkingEditor: React.FC = () => {
         <p>Upload image → Draw lines → Export measurements</p>
       </div>
       <div className="editor-layout">
-        <div className="sidebar-left">
-          <ImageUpload />
-          <Toolbar />
-        </div>
+        <Toolbar />
         <RoofCanvas />
         <div className="sidebar-right">
           <Inspector />

@@ -1,324 +1,93 @@
-import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CadCanvas } from '../../../components/cad/CadCanvas';
+import { objectPath } from '../../../components/cad/cad.geometry';
+import { drawingObjects } from '../geometry/document';
 import { useDrawingStore } from '../state/drawingStore';
 import { useImageStore } from '../state/imageStore';
-import { useCanvasRenderer } from '../hooks/useCanvasRenderer';
-import { GeometryUtils, LineFactory } from '../geometry';
-import './RoofCanvas.css';
 
-export const RoofCanvas: React.FC = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+function fitViewport(width: number, height: number, points: { x: number; y: number }[]) {
+  if (!points.length) {
+    useDrawingStore.getState().setViewport(1, { x: 0, y: 0 });
+    return;
+  }
+  const minX = Math.min(...points.map((p) => p.x));
+  const maxX = Math.max(...points.map((p) => p.x));
+  const minY = Math.min(...points.map((p) => p.y));
+  const maxY = Math.max(...points.map((p) => p.y));
+  const zoom = Math.max(0.05, Math.min(20, (width - 80) / Math.max(1, maxX - minX), (height - 120) / Math.max(1, maxY - minY)));
+  useDrawingStore.getState().setViewport(zoom, { x: width / zoom / 2 - (maxX + minX) / 2, y: height / zoom / 2 - (maxY + minY) / 2 });
+}
+
+export function RoofCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [image, setImage] = useState<HTMLImageElement>();
+  const [imageError, setImageError] = useState('');
   const store = useDrawingStore();
   const imageStore = useImageStore();
-  // Handle container resize with ResizeObserver
+  const objects = drawingObjects(store.document);
+
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    const observer = new ResizeObserver(() => {
-      if (containerRef.current) {
-        setCanvasSize({
-          width: containerRef.current.clientWidth,
-          height: containerRef.current.clientHeight,
-        });
-      }
-    });
-
-    observer.observe(containerRef.current);
-    
-    // Set initial size
-    if (containerRef.current) {
-      setCanvasSize({
-        width: containerRef.current.clientWidth,
-        height: containerRef.current.clientHeight,
-      });
-    }
-
+    const container = containerRef.current;
+    if (!container) return;
+    const resize = () => setSize({ width: container.clientWidth, height: container.clientHeight });
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    resize();
     return () => observer.disconnect();
   }, []);
 
-  const { render } = useCanvasRenderer(canvasRef, {
-    width: canvasSize.width,
-    height: canvasSize.height,
-    gridSize: store.gridSize,
-    backgroundColor: '#ffffff',
-    gridColor: '#e0e0e0',
-    lineColor: '#0033cc',
-    lineWidth: 4,
-    zoomLevel: store.zoomLevel,
-    panOffset: store.panOffset,
-    backgroundImage: imageStore.imageData || undefined,
-    imageOpacity: imageStore.imageOpacity,
-  });
-
-  // Attach mouse event listeners directly to canvas
-  useLayoutEffect(() => {
-    if (!containerRef.current || !canvasRef.current) return;
-
-    const canvas = canvasRef.current;
-    
-    let panStartX = 0;
-    let panStartY = 0;
-    let isPanning = false;
-
-    const handleCanvasMouseDown = (e: MouseEvent) => {
-      const s = useDrawingStore.getState();
-      
-      // If Pan tool is active, start panning
-      if (s.activeTool === 'pan') {
-        isPanning = true;
-        panStartX = e.clientX;
-        panStartY = e.clientY;
-        return;
-      }
-
-      const rect = canvas.getBoundingClientRect();
-      const pointer = {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-      };
-      
-      const point = {
-        x: pointer.x / s.zoomLevel - s.panOffset.x,
-        y: pointer.y / s.zoomLevel - s.panOffset.y,
-      };
-
-      // Handle pointer (selection) tool
-      if (s.activeTool === 'pointer') {
-        const clickedLineId = GeometryUtils.findLineAtPoint(point, s.document.lines as any, 12);
-        
-        if (clickedLineId) {
-          const clickedLine = s.document.lines[clickedLineId];
-          const vertex = GeometryUtils.findVertexAtPoint(point, clickedLine, 12) || undefined;
-          
-          s.setSelectedLineId(clickedLineId);
-          s.setSelectedVertex(vertex);
-          s.setIsDragging(true);
-          s.setStartPoint(point);
-        } else {
-          s.setSelectedLineId(undefined);
-          s.setSelectedVertex(undefined);
-        }
-        return;
-      }
-      
-      s.setIsDrawing(true);
-      s.setStartPoint(point);
-      s.setCurrentPoint(point);
-    };
-
-    const handleCanvasMouseMove = (e: MouseEvent) => {
-      const s = useDrawingStore.getState();
-      
-      if (isPanning && s.activeTool === 'pan') {
-        const deltaX = e.clientX - panStartX;
-        const deltaY = e.clientY - panStartY;
-        
-        s.setPanOffset({
-          x: s.panOffset.x + deltaX / s.zoomLevel,
-          y: s.panOffset.y + deltaY / s.zoomLevel,
-        });
-        
-        panStartX = e.clientX;
-        panStartY = e.clientY;
-        return;
-      }
-
-      const rect = canvas.getBoundingClientRect();
-      const pointer = {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-      };
-
-      const point = {
-        x: pointer.x / s.zoomLevel - s.panOffset.x,
-        y: pointer.y / s.zoomLevel - s.panOffset.y,
-      };
-
-      // Handle dragging selected line/vertex
-      if (s.activeTool === 'pointer' && s.isDragging && s.selectedLineId && s.startPoint) {
-        const selectedLine = s.document.lines[s.selectedLineId];
-        if (selectedLine) {
-          const deltaX = point.x - s.startPoint.x;
-          const deltaY = point.y - s.startPoint.y;
-
-          if (s.selectedVertex) {
-            const updates = s.selectedVertex === 'start'
-              ? { start: { x: selectedLine.start.x + deltaX, y: selectedLine.start.y + deltaY } }
-              : { end: { x: selectedLine.end.x + deltaX, y: selectedLine.end.y + deltaY } };
-            s.updateLine(s.selectedLineId, updates);
-          } else {
-            s.updateLine(s.selectedLineId, {
-              start: { x: selectedLine.start.x + deltaX, y: selectedLine.start.y + deltaY },
-              end: { x: selectedLine.end.x + deltaX, y: selectedLine.end.y + deltaY },
-            });
-          }
-
-          s.setStartPoint(point);
-        }
-        return;
-      }
-
-      // Handle drawing
-      if (!s.isDrawing) return;
-
-      if (s.snapToGrid) {
-        const snapped = GeometryUtils.snapPoint(
-          point,
-          s.document.lines as any,
-          s.gridSize,
-          s.snapTolerance,
-          true
-        );
-        s.setCurrentPoint(snapped);
-      } else {
-        s.setCurrentPoint(point);
-      }
-    };
-
-    const handleCanvasMouseUp = () => {
-      const s = useDrawingStore.getState();
-      isPanning = false;
-      s.setIsDragging(false);
-      
-      if (!s.isDrawing || !s.startPoint || !s.currentPoint) {
-        s.setIsDrawing(false);
-        return;
-      }
-
-      if (s.activeTool === 'line') {
-        const line = LineFactory.createLine(s.startPoint, s.currentPoint, 'line');
-        s.addLine(line);
-        s.addToHistory('Added line');
-      }
-
-      s.setIsDrawing(false);
-      s.setStartPoint(undefined);
-      s.setCurrentPoint(undefined);
-    };
-
-    const handleCanvasMouseLeave = () => {
-      const s = useDrawingStore.getState();
-      isPanning = false;
-      if (s.isDrawing) {
-        s.setIsDrawing(false);
-        s.setStartPoint(undefined);
-        s.setCurrentPoint(undefined);
-      }
-      s.setIsDragging(false);
-    };
-
-    // Attach listeners to canvas only
-    canvas.addEventListener('mousedown', handleCanvasMouseDown);
-    canvas.addEventListener('mousemove', handleCanvasMouseMove);
-    canvas.addEventListener('mouseup', handleCanvasMouseUp);
-    canvas.addEventListener('mouseleave', handleCanvasMouseLeave);
-
-    return () => {
-      canvas.removeEventListener('mousedown', handleCanvasMouseDown);
-      canvas.removeEventListener('mousemove', handleCanvasMouseMove);
-      canvas.removeEventListener('mouseup', handleCanvasMouseUp);
-      canvas.removeEventListener('mouseleave', handleCanvasMouseLeave);
-    };
-  }, []);
-
-  // Handle zoom with mouse wheel (Ctrl/Cmd required to prevent accidental zoom)
   useEffect(() => {
-    if (!canvasRef.current) return;
-
-    const handleWheel = (e: WheelEvent) => {
-      if (!canvasRef.current?.contains(e.target as Node)) return;
-      
-      // Only zoom with Ctrl (Windows/Linux) or Cmd (Mac)
-      if (!e.ctrlKey && !e.metaKey) return;
-      
-      e.preventDefault();
-      
-      // Get mouse position relative to canvas
-      const rect = canvasRef.current.getBoundingClientRect();
-      const mouseX = e.clientX - rect.left;
-      const mouseY = e.clientY - rect.top;
-      
-      const s = useDrawingStore.getState();
-      const oldZoom = s.zoomLevel;
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      const newZoom = Math.max(0.1, Math.min(5, oldZoom * delta)); // Clamp zoom between 0.1x and 5x
-      
-      // Calculate new pan offset to keep zoom centered on mouse cursor
-      const zoomChange = newZoom / oldZoom;
-      const panX = s.panOffset.x - (mouseX / oldZoom) * (1 - 1 / zoomChange);
-      const panY = s.panOffset.y - (mouseY / oldZoom) * (1 - 1 / zoomChange);
-      
-      s.setZoomLevel(newZoom);
-      s.setPanOffset({ x: panX, y: panY });
-    };
-
-    canvasRef.current.addEventListener('wheel', handleWheel, { passive: false });
-    return () => canvasRef.current?.removeEventListener('wheel', handleWheel);
-  }, []);
-
-  // Render continuously on animation frame for smooth updates
-  useEffect(() => {
-    let animationFrameId: number;
-    
-    const renderFrame = () => {
-      const drawing = useDrawingStore.getState();
-      const image = useImageStore.getState();
-      const lineIds = Object.keys(drawing.document.lines);
-      const lines = lineIds.map((id) => ({
-        start: drawing.document.lines[id].start,
-        end: drawing.document.lines[id].end,
-      }));
-
-      // Prepare snap indicator if currently drawing
-      const snapIndicator = drawing.isDrawing && drawing.currentPoint ? drawing.currentPoint : undefined;
-
-      // Prepare preview line if drawing
-      const previewLine = drawing.isDrawing && drawing.startPoint && drawing.currentPoint
-        ? { start: drawing.startPoint, end: drawing.currentPoint }
-        : undefined;
-
-      render(
-        lines,
-        drawing.gridSize,
-        snapIndicator,
-        previewLine,
-        drawing.zoomLevel,
-        drawing.panOffset,
-        drawing.selectedLineId,
-        lineIds,
-        image.imageData || undefined,
-        image.imageOpacity
-      );
-
-      animationFrameId = requestAnimationFrame(renderFrame);
-    };
-
-    animationFrameId = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [render]);
-
-  // Get cursor class based on active tool
-  const getCursorClass = (): string => {
-    switch (store.activeTool) {
-      case 'line':
-      case 'curve':
-      case 'text':
-        return 'cursor-crosshair';
-      case 'pointer':
-        return 'cursor-pointer';
-      case 'pan':
-        return 'cursor-grab';
-      case 'zoom':
-        return 'cursor-zoom-in';
-      default:
-        return 'cursor-crosshair';
+    setImage(undefined);
+    setImageError('');
+    if (!imageStore.imageData) {
+      const container = containerRef.current;
+      if (container) fitViewport(container.clientWidth, container.clientHeight, drawingObjects(useDrawingStore.getState().document).flatMap(objectPath));
+      return;
     }
+    const nextImage = new Image();
+    nextImage.onload = () => {
+      setImage(nextImage);
+      const container = containerRef.current;
+      if (!container) return;
+      fitViewport(container.clientWidth, container.clientHeight, [
+        ...drawingObjects(useDrawingStore.getState().document).flatMap(objectPath),
+        { x: 0, y: 0 }, { x: nextImage.width, y: nextImage.height },
+      ]);
+    };
+    nextImage.onerror = () => setImageError('The background image could not be loaded. Please upload it again.');
+    nextImage.src = imageStore.imageData;
+    return () => { nextImage.onload = null; nextImage.onerror = null; };
+  }, [imageStore.imageData, store.documentSession]);
+
+  const fitDrawing = () => {
+    const points = objects.flatMap(objectPath);
+    if (image && imageStore.imageVisible) points.push({ x: 0, y: 0 }, { x: image.width, y: image.height });
+    fitViewport(size.width, size.height, points);
   };
+  const calibration = store.document.calibration;
 
   return (
-    <div className="roof-canvas-container" ref={containerRef}>
-      <canvas ref={canvasRef} className={`roof-canvas ${getCursorClass()}`} />
+    <div ref={containerRef} className="roof-canvas-container relative min-h-0 overflow-hidden">
+      {size.width > 0 && size.height > 0 && <CadCanvas
+        width={size.width} height={size.height} objects={objects}
+        layers={store.document.layers ?? []} activeLayerId={store.activeLayerId} tool={store.activeTool}
+        viewport={{ zoom: store.zoomLevel, offset: store.panOffset }}
+        snap={{ endpoints: store.snapEndpoints, midpoints: store.snapMidpoints, intersections: store.snapIntersections,
+          grid: store.snapToGrid, gridSize: store.gridSize, tolerance: store.snapTolerance }}
+        showGrid={store.showGrid} image={imageStore.imageVisible ? image : undefined} imageOpacity={imageStore.imageOpacity}
+        calibration={calibration ? { pixelLength: calibration.pixelDistance, actualLength: calibration.referenceDistance, actualUnit: calibration.actualUnit ?? 'pixels' } : undefined}
+        selectedId={store.selectedObjectId} revision={store.document}
+        onSelect={store.setSelectedObjectId} onCommit={store.commitObjects} onDelete={store.deleteObject}
+        onReplace={store.replaceObjects}
+        onViewport={(viewport) => store.setViewport(viewport.zoom, viewport.offset)}
+        onTool={store.setActiveTool} onUndo={store.undo} onRedo={store.redo} onFit={fitDrawing}
+      />}
+      {imageError && <p role="alert" className="absolute top-20 left-3 bg-stone-900 p-3 text-red-300">{imageError}</p>}
+      <button type="button" onClick={fitDrawing} title="Fit drawing (Home)"
+        className="absolute top-20 right-3 cursor-pointer rounded-sm border border-stone-600 bg-stone-900 px-2 py-1 text-xs text-stone-200">
+        Fit drawing
+      </button>
     </div>
   );
-};
+}

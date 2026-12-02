@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useDrawingStore } from '../state/drawingStore';
 import { useCalibrationStore } from '../state/calibrationStore';
+import { DrawingProperties } from './DrawingProperties';
 import './Inspector.css';
 
 export const Inspector: React.FC = () => {
@@ -28,11 +29,9 @@ export const Inspector: React.FC = () => {
   };
 
   const handleSaveMetadata = () => {
-    store.updateDocument({
+    store.updateMetadata({
       name: editedMetadata.name,
       id: editedMetadata.id,
-    });
-    store.updateMetadata({
       companyName: editedMetadata.companyName,
       vendorName: editedMetadata.vendorName,
       projectName: editedMetadata.projectName,
@@ -72,7 +71,7 @@ export const Inspector: React.FC = () => {
           {!editMode && (
             <button 
               className="edit-toggle-btn"
-              onClick={() => setEditMode(true)}
+              onClick={() => { handleEditCancel(); setEditMode(true); }}
               title="Edit metadata"
             >
               ✎
@@ -270,6 +269,8 @@ export const Inspector: React.FC = () => {
         </div>
       </div>
 
+      <DrawingProperties />
+
       {selectedLine && (
         <div className="inspector-section">
           <div className="section-header">
@@ -306,22 +307,13 @@ export const Inspector: React.FC = () => {
         </div>
       )}
 
-      {Object.keys(calibrationStore.calibrations).length > 0 && (
+      {store.document.calibration && (
         <div className="inspector-section">
-          <h3>📊 Calibrations</h3>
-          {Object.entries(calibrationStore.calibrations).map(([id, cal]) => (
-            <div key={id} className="calibration-item">
-              <div className="calibration-header-small">
-                <span className="mono">{cal.id.substring(0, 8)}...</span>
-                <span className="badge">{cal.actualUnit}</span>
-              </div>
-              <div className="calibration-details">
-                <div>Pixels: <strong>{cal.pixelLength.toFixed(0)}</strong></div>
-                <div>Actual: <strong>{cal.actualLength}</strong> {cal.actualUnit}</div>
-                <div>Ratio: <strong>{(cal.pixelLength / cal.actualLength).toFixed(2)}</strong></div>
-              </div>
-            </div>
-          ))}
+          <h3>Active calibration</h3>
+          <div className="calibration-details">
+            <div>Pixels: <strong>{store.document.calibration.pixelDistance.toFixed(2)}</strong></div>
+            <div>Actual: <strong>{store.document.calibration.referenceDistance}</strong> {store.document.calibration.actualUnit ?? 'pixels'}</div>
+          </div>
         </div>
       )}
 
@@ -332,72 +324,11 @@ export const Inspector: React.FC = () => {
           <span className="highlight">{store.activeTool}</span>
         </div>
         <div className="info-row">
-          <label>Drawing:</label>
-          <span className={store.isDrawing ? 'active' : 'inactive'}>
-            {store.isDrawing ? '●' : '○'} {store.isDrawing ? 'Yes' : 'No'}
-          </span>
-        </div>
-        <div className="info-row">
           <label>Zoom:</label>
           <span>{(store.zoomLevel * 100).toFixed(0)}%</span>
         </div>
       </div>
 
-      {store.currentPoint && (
-        <div className="inspector-section">
-          <h3>Cursor Position</h3>
-          <div className="info-row">
-            <label>X:</label>
-            <span className="mono">{store.currentPoint.x.toFixed(2)}</span>
-          </div>
-          <div className="info-row">
-            <label>Y:</label>
-            <span className="mono">{store.currentPoint.y.toFixed(2)}</span>
-          </div>
-        </div>
-      )}
-
-      <div className="inspector-section">
-        <h3>Lines</h3>
-        <div className="line-list">
-          {Object.entries(store.document.lines).map(([id, line]) => (
-            <div 
-              key={id} 
-              className={`line-item ${store.selectedLineId === id ? 'selected' : ''}`}
-              onClick={() => store.setSelectedLineId(id)}
-            >
-              <div className="line-header">
-                <div className="line-name">{id.substring(0, 12)}...</div>
-                {store.selectedLineId === id && (
-                  <button 
-                    className="delete-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      store.deleteLine(id);
-                    }}
-                    title="Delete line"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-              <div className="line-coords">
-                ({line.start.x.toFixed(0)}, {line.start.y.toFixed(0)}) → ({line.end.x.toFixed(0)}, {line.end.y.toFixed(0)})
-              </div>
-              {line.classification && <div className="line-class">{line.classification}</div>}
-              {store.selectedLineId === id && (
-                <div className="line-details">
-                  <div className="detail-row">
-                    <label>Length:</label>
-                    <span>{Math.sqrt(Math.pow(line.end.x - line.start.x, 2) + Math.pow(line.end.y - line.start.y, 2)).toFixed(2)}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-          {Object.keys(store.document.lines).length === 0 && <div className="empty">No lines yet</div>}
-        </div>
-      </div>
     </div>
   );
 };

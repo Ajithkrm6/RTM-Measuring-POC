@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDrawingStore } from '../state/drawingStore';
 import { useCalibrationStore, type CalibrationData } from '../state/calibrationStore';
-import { mockApiService } from '../services/mockApiService';
 import './CalibrationDialog.css';
 
 export const CalibrationDialog: React.FC = () => {
@@ -15,6 +14,8 @@ export const CalibrationDialog: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   if (!selectedLineId || !selectedLine) {
     return null;
@@ -26,17 +27,17 @@ export const CalibrationDialog: React.FC = () => {
     Math.pow(selectedLine.end.y - selectedLine.start.y, 2)
   );
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!actualLength || isNaN(parseFloat(actualLength))) {
+    if (!actualLength || !Number.isFinite(Number(actualLength))) {
       setError('Please enter a valid length');
       return;
     }
 
-    const lengthValue = parseFloat(actualLength);
-    if (lengthValue <= 0) {
-      setError('Length must be greater than 0');
+    const lengthValue = Number(actualLength);
+    if (lengthValue <= 0 || !Number.isFinite(pixelLength) || pixelLength <= 0) {
+      setError('Actual length and reference line length must be greater than 0');
       return;
     }
 
@@ -58,32 +59,17 @@ export const CalibrationDialog: React.FC = () => {
         id: calibrationId,
       };
 
-      // Send to mock API
-      const response = await mockApiService.sendCalibration({
-        lineId: selectedLineId,
-        pixelLength,
-        actualLength: lengthValue,
-        actualUnit: unit,
-        startPoint: selectedLine.start,
-        endPoint: selectedLine.end,
-        id: calibrationId,
-      });
-
-      if (response.status === 'success') {
-        // Store calibration
-        calibrationStore.addCalibration(calibration);
+      calibrationStore.addCalibration(calibration);
         
         setSuccess(true);
-        setTimeout(() => {
+        clearTimeout(closeTimer.current);
+        closeTimer.current = setTimeout(() => {
           calibrationStore.setShowCalibrationDialog(false);
           calibrationStore.setSelectedLineForCalibration(undefined);
           setActualLength('');
           setUnit('feet');
           setSuccess(false);
         }, 1500);
-      } else {
-        setError('API Error: ' + response.message);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to calibrate');
     } finally {
@@ -92,6 +78,7 @@ export const CalibrationDialog: React.FC = () => {
   };
 
   const handleCancel = () => {
+    clearTimeout(closeTimer.current);
     calibrationStore.setShowCalibrationDialog(false);
     calibrationStore.setSelectedLineForCalibration(undefined);
     setActualLength('');

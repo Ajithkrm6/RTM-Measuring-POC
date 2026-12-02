@@ -1,3 +1,5 @@
+import type { CadLayer, CadObject, CadTool } from '../../../components/cad/cad.types';
+
 // Geometry types - world coordinates (independent of rendering)
 export interface Point {
   x: number;
@@ -23,6 +25,7 @@ export interface LineSegment {
   end: Point;
   type: 'line' | 'curve';
   classification?: LineClassification;
+  layerId?: string;
   createdAt: number;
 }
 
@@ -33,6 +36,7 @@ export interface RoofPlane {
   label?: string;
   area?: number;
   createdAt: number;
+  layerId?: string;
 }
 
 export interface RoofDocument {
@@ -42,9 +46,13 @@ export interface RoofDocument {
   calibration?: {
     referenceDistance: number;
     pixelDistance: number;
+    actualUnit?: string;
   };
   lines: { [key: string]: LineSegment };
   planes: { [key: string]: RoofPlane };
+  entities?: Record<string, CadObject>;
+  layers?: CadLayer[];
+  coordinateSpace?: 'image-pixels';
   createdAt: number;
   updatedAt: number;
   version: number;
@@ -60,7 +68,7 @@ export interface RoofDocument {
   notes?: string;
 }
 
-export type DrawingTool = 'pointer' | 'line' | 'curve' | 'text' | 'zoom' | 'pan';
+export type DrawingTool = CadTool;
 
 export interface ToolState {
   activeTool: DrawingTool;

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useDrawingStore } from '../state/drawingStore';
 import { useImageStore } from '../state/imageStore';
-import { useMeasurementStore } from '../state/measurementStore';
+import { prepareMeasurementData, useMeasurementStore } from '../state/measurementStore';
+import { drawingObjects } from '../geometry/document';
+import { downloadFile } from '../geometry/project-file';
 import './ExportPanel.css';
 
 export const ExportPanel: React.FC = () => {
@@ -12,32 +14,21 @@ export const ExportPanel: React.FC = () => {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  const lineCount = Object.keys(drawingStore.document.lines).length;
-  const canExport = lineCount > 0 && imageStore.imageName;
+  const objectCount = drawingObjects(drawingStore.document).length;
+  const canExport = objectCount > 0;
 
   const handleExport = async () => {
     if (!canExport) return;
 
     try {
-      const measurementData = measurementStore.prepareMeasurementData(
-        imageStore.imageName || 'unknown',
-        drawingStore.document.lines,
-        drawingStore.document.scale,
-        drawingStore.document.calibration,
-        drawingStore.document.companyName || '',
-        drawingStore.document.vendorName || '',
-        drawingStore.document.projectName || '',
-        drawingStore.document.address || '',
-        drawingStore.document.imageWidth,
-        drawingStore.document.imageHeight
-      );
+      const measurementData = prepareMeasurementData(drawingStore.document);
 
       const result = await measurementStore.exportMeasurements(
         measurementData,
         apiEndpoint
       );
 
-      setSuccessMessage(`✓ Exported ${lineCount} line(s) successfully!`);
+      setSuccessMessage(`Exported ${measurementData.objects.length} object(s) successfully!`);
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
       
@@ -50,27 +41,9 @@ export const ExportPanel: React.FC = () => {
   const handleDownloadJSON = () => {
     if (!canExport) return;
 
-    const measurementData = measurementStore.prepareMeasurementData(
-      imageStore.imageName || 'unknown',
-      drawingStore.document.lines,
-      drawingStore.document.scale,
-      drawingStore.document.calibration,
-      drawingStore.document.companyName || '',
-      drawingStore.document.vendorName || '',
-      drawingStore.document.projectName || '',
-      drawingStore.document.address || '',
-      drawingStore.document.imageWidth,
-      drawingStore.document.imageHeight
-    );
+    const measurementData = prepareMeasurementData(drawingStore.document);
 
-    const dataStr = JSON.stringify(measurementData, null, 2);
-    const dataBlob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(dataBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `measurements_${Date.now()}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`measurements_${Date.now()}.json`, JSON.stringify(measurementData, null, 2), 'application/json');
   };
 
   return (
@@ -80,8 +53,8 @@ export const ExportPanel: React.FC = () => {
 
         <div className="stats-grid">
           <div className="stat">
-            <span className="stat-label">Lines</span>
-            <span className="stat-value">{lineCount}</span>
+            <span className="stat-label">Objects</span>
+            <span className="stat-value">{objectCount}</span>
           </div>
           <div className="stat">
             <span className="stat-label">Image</span>
@@ -140,9 +113,10 @@ export const ExportPanel: React.FC = () => {
           <ul>
             <li>Upload a roof image</li>
             <li>Edit document metadata (click ✎ icon in sidebar)</li>
-            <li>Draw lines to mark roof edges</li>
+            <li>Draw roof edges and closed roof boundaries</li>
+            <li>Select a reference line and calibrate it for real-world lengths and areas</li>
             <li>Click "Send to Backend" to export measurements</li>
-            <li>Or "Download JSON" to save locally</li>
+            <li>Download JSON saves a measurement report; use Save project for an editable drawing with its image</li>
           </ul>
         </div>
       </div>
